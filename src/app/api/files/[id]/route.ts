@@ -1,8 +1,6 @@
-import { db } from "@/db";
-import { uploads } from "@/db/schema";
+import { deleteUpload, getUpload } from "@/lib/upload-index";
 import { isAdminAuthenticated, isSameOriginAdminRequest } from "@/lib/auth";
 import { removeStoredFile, storedFilePath } from "@/lib/upload-storage";
-import { eq } from "drizzle-orm";
 import { open, type FileHandle } from "node:fs/promises";
 import { Readable } from "node:stream";
 
@@ -25,7 +23,7 @@ async function findFile({ params }: Context) {
     return error("شناسهٔ فایل نامعتبر است.", 400);
   }
 
-  const [record] = await db.select().from(uploads).where(eq(uploads.id, recordId)).limit(1);
+  const record = await getUpload(recordId);
   return record ?? error("فایل پیدا نشد.", 404);
 }
 
@@ -71,8 +69,8 @@ export async function DELETE(request: Request, context: Context) {
   try {
     const file = await findFile(context);
     if (file instanceof Response) return file;
+    await deleteUpload(file.id);
     await removeStoredFile(file.storedName);
-    await db.delete(uploads).where(eq(uploads.id, file.id));
     return Response.json({ ok: true }, { headers: PRIVATE_HEADERS });
   } catch {
     return error("حذف فایل انجام نشد.", 500);

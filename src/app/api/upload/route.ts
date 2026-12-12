@@ -1,5 +1,4 @@
-import { db } from "@/db";
-import { uploads } from "@/db/schema";
+import { addUpload } from "@/lib/upload-index";
 import { isValidPhone, normalizePhone } from "@/lib/format";
 import { activeUploads, createStoredName, removeStoredFile, storedFilePath, uploadsDirectory } from "@/lib/upload-storage";
 import busboy from "busboy";
@@ -93,10 +92,9 @@ export async function POST(request: Request) {
     if (!received) return error("فایلی برای بارگذاری انتخاب نشده است.");
 
     try {
-      const [upload] = await db.insert(uploads).values({ firstName, lastName, phone, storedName, ...received })
-        .returning({ id: uploads.id, originalName: uploads.originalName, sizeBytes: uploads.sizeBytes });
+      const upload = await addUpload({ firstName, lastName, phone, storedName, ...received, createdAt: new Date().toISOString() });
       saved = true;
-      return Response.json({ ok: true, upload }, { status: 201 });
+      return Response.json({ ok: true, upload: { id: upload.id, originalName: upload.originalName, sizeBytes: upload.sizeBytes } }, { status: 201 });
     } catch {
       return error("ثبت فایل در بایگانی انجام نشد. دوباره تلاش کنید.", 503);
     }
