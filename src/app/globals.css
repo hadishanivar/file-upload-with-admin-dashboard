@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Vazirmatn";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/vazirmatn-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/vazirmatn-arabic.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FEFC;
+}
+
+@theme {
+  /* Public (Nikan) */
+  --color-canvas: #f8f9fa;
+  --color-stroke: #dce5ee;
+  --color-ink: #191c1d;
+  --color-ink-soft: #4a463c;
+  --color-muted: #535d6b;
+  --color-primary: #0059bb;
+  --color-primary-hover: #004b9d;
+  --color-primary-soft: #e9f2fc;
+  --color-positive: #16754b;
+  --color-error: #a32b32;
+
+  /* Dashboard (archive) */
+  --color-paper: #f2ece1;
+  --color-paper-2: #e9e0d1;
+  --color-paper-3: #ded2be;
+  --color-clay: #8a8272;
+  --color-turq: #0e7c6b;
+  --color-turq-deep: #0a5b4f;
+  --color-turq-light: #2fa595;
+  --color-stamp: #c8452e;
+
+  --font-sans: "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-display: "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif;
+}
+
+html { background: var(--color-canvas); -webkit-font-smoothing: antialiased; }
+body { color: var(--color-ink); font-family: var(--font-sans); }
+::selection { background: #d8e9ff; color: #063d77; }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+
+@layer components {
+  .tabular { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+
+  .brand-wash {
+    background: radial-gradient(ellipse at 4% 2%, #dfeafe 0%, #eaf1f9 29%, transparent 62%),
+      radial-gradient(ellipse at 93% 100%, #edf4fb 0%, transparent 64%), #f8f9fa;
+  }
+
+  .form-field {
+    width: 100%;
+    min-width: 0;
+    height: 2.75rem;
+    border: 1px solid var(--color-stroke);
+    border-radius: .68rem;
+    padding: 0 .8rem;
+    background: #f9fbfd;
+    color: var(--color-ink);
+    font-size: .875rem;
+    transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+  }
+  .form-field::placeholder { color: #687788; }
+  .form-field:focus {
+    outline: none;
+    border-color: #6caae9;
+    box-shadow: 0 0 0 3px #e1eeff;
+    background: white;
+  }
+  .form-field:disabled { opacity: .68; }
+
+  .brand-button {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 2.9rem; gap: .55rem; border-radius: .74rem;
+    background: var(--color-primary); color: white; font-weight: 650;
+    padding: .65rem 1.15rem;
+    transition: background 180ms ease, box-shadow 180ms ease;
+  }
+  .brand-button:hover:not(:disabled) { background: var(--color-primary-hover); }
+  .brand-button:disabled { opacity: .65; cursor: wait; }
+
+  /* Archive/dashboard */
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.28;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  }
+  .perforated-top {
+    background-image: radial-gradient(circle at 6px -1px, transparent 0 6px, #f8f4ec 6.5px);
+    background-size: 12px 12px;
+    background-repeat: repeat-x;
+  }
+  .field {
+    width: 100%;
+    max-width: 100%;
+    background-color: transparent;
+    border: 0;
+    border-bottom: 1.5px solid rgba(27, 26, 23, 0.28);
+    padding: 0.55rem 0.15rem;
+    font-size: 1rem;
+    color: #1b1a17;
+    outline: none;
+    transition: border-color 160ms ease, background-color 160ms ease;
+  }
+  .field::placeholder { color: rgba(138, 130, 114, 0.85); }
+  .field:focus { border-color: var(--color-turq); background-color: rgba(14, 124, 107, 0.06); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
