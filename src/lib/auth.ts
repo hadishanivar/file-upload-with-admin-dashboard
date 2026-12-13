@@ -69,10 +69,11 @@ export async function logoutAdmin(): Promise<void> {
 export function sessionCookieOptions(request: Request, preview = false) {
   const https = new URL(request.url).protocol === "https:"
     || request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
+  const allowInsecureHttp = process.env.ALLOW_INSECURE_HTTP === "true";
   return {
     httpOnly: true,
     sameSite: preview ? "none" as const : "lax" as const,
-    secure: preview || https || process.env.NODE_ENV === "production",
+    secure: preview || https || (process.env.NODE_ENV === "production" && !allowInsecureHttp),
     partitioned: preview,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,

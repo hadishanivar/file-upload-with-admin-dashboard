@@ -64,7 +64,7 @@ try {
     $env:NODE_ENV = 'production'
     & $NpmPath ci --include=dev
     if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
-    & $NodePath -e "require('@next/env').loadEnvConfig(process.cwd()); const p = process.env.ADMIN_PASSWORD || ''; if (Buffer.byteLength(p) < 12 || Buffer.byteLength(p) > 1024) process.exit(1)"
+    & $NodePath -e "require('@next/env').loadEnvConfig(process.cwd()); const p = process.env.ADMIN_PASSWORD || ''; if (Buffer.byteLength(p) < 12 || Buffer.byteLength(p) > 1024) process.exit(1); if (process.env.ALLOW_INSECURE_HTTP === 'true') console.warn('WARNING: insecure HTTP login is enabled. Passwords and uploads are not encrypted in transit.')"
     if ($LASTEXITCODE -ne 0) { throw 'Set ADMIN_PASSWORD to a password of 12 to 1024 bytes in .env.production.local.' }
     & $NpmPath run build
     if ($LASTEXITCODE -ne 0) { throw 'Production build failed.' }
