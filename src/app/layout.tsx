@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
+const title = "ارسال فایل پشتیبان هلو | نیکان حساب";
+const description = "ارسال امن فایل پشتیبان نرم‌افزار هلو برای بررسی و عارضه‌یابی توسط تیم نیکان حساب.";
+
 export const metadata: Metadata = {
-  title: "سامانهٔ دریافت و بایگانی فایل نیکان حساب",
-  description: "درگاه نیکان حساب برای ارسال فایل پشتیبان نرم‌افزار هلو؛ عارضه‌یابی و آنالیز دیتای هلوی شما.",
-  icons: { icon: "/images/nikan-logo.png" },
+  title,
+  description,
+  ...(siteUrl ? {
+    metadataBase: siteUrl,
+    alternates: { canonical: "/" },
+    openGraph: { type: "website", locale: "fa_IR", url: "/", title, description, siteName: "نیکان حساب" },
+  } : {}),
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
