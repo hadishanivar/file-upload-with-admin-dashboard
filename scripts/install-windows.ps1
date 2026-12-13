@@ -3,12 +3,15 @@
 [CmdletBinding()]
 param(
     [ValidateRange(1, 65535)] [int] $Port = 3000,
+    [ValidateRange(1, 65535)] [int] $DownloadPort = 3001,
     [string] $BindAddress = '127.0.0.1',
     [string] $DataDirectory = (Join-Path $env:ProgramData 'NikanHesab')
 )
 
 $ErrorActionPreference = 'Stop'
 $TaskName = 'Nikan Hesab File Portal'
+$DownloadTaskName = 'Nikan Hesab Public Downloads'
+if ($Port -eq $DownloadPort) { throw 'Web and public download services must use different ports.' }
 $Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $DataDirectory = [IO.Path]::GetFullPath($DataDirectory).TrimEnd('\')
 $Prefix = $Root.TrimEnd('\') + '\'
@@ -57,6 +60,15 @@ if ($ExistingTask -and $ExistingTask.State -eq 'Running') {
     }
     if ((Get-ScheduledTask -TaskName $TaskName).State -eq 'Running') { throw 'Could not stop the previous server task.' }
 }
+$ExistingDownloadTask = Get-ScheduledTask -TaskName $DownloadTaskName -ErrorAction SilentlyContinue
+if ($ExistingDownloadTask -and $ExistingDownloadTask.State -eq 'Running') {
+    Stop-ScheduledTask -TaskName $DownloadTaskName
+    foreach ($Attempt in 1..10) {
+        if ((Get-ScheduledTask -TaskName $DownloadTaskName).State -ne 'Running') { break }
+        Start-Sleep -Seconds 1
+    }
+    if ((Get-ScheduledTask -TaskName $DownloadTaskName).State -eq 'Running') { throw 'Could not stop the previous download task.' }
+}
 
 Push-Location $Root
 $SavedNodeEnv = $env:NODE_ENV
@@ -91,6 +103,11 @@ $Principal = New-ScheduledTaskPrincipal -UserId ($LocalService.Translate([Securi
 Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger @($Startup, $DailyRecovery) -Settings $Settings -Principal $Principal -Description 'Starts the Nikan Hesab file portal at boot and restarts it on failure.' -Force | Out-Null
 Start-ScheduledTask -TaskName $TaskName
 
+$DownloadLauncher = Join-Path $Root 'scripts\start-download-server.cjs'
+$DownloadAction = New-ScheduledTaskAction -Execute $NodePath -Argument ('"{0}" {1} {2} "{3}"' -f $DownloadLauncher, $DownloadPort, $BindAddress, $DataDirectory) -WorkingDirectory $Root
+Register-ScheduledTask -TaskName $DownloadTaskName -Action $DownloadAction -Trigger @($Startup, $DailyRecovery) -Settings $Settings -Principal $Principal -Description 'Serves only explicitly shared public download links on a separate port.' -Force | Out-Null
+Start-ScheduledTask -TaskName $DownloadTaskName
+
 $ProbeAddress = if ($BindAddress -eq '0.0.0.0') { '127.0.0.1' } else { $BindAddress }
 $Url = "http://${ProbeAddress}:$Port"
 $Healthy = $false
@@ -101,4 +118,13 @@ foreach ($Attempt in 1..40) {
     } catch { Start-Sleep -Seconds 1 }
 }
 if (-not $Healthy) { throw "The task was registered, but $Url/api/health did not respond. See $DataDirectory\logs\server.log and Task Scheduler." }
-Write-Host "Running at $Url. Connect your HTTPS P2P tunnel to this address. Admin: /login."
+$DownloadUrl = "http://${ProbeAddress}:$DownloadPort/health"
+$DownloadHealthy = $false
+foreach ($Attempt in 1..40) {
+    try {
+        $Health = Invoke-RestMethod -Uri $DownloadUrl -UseBasicParsing -TimeoutSec 3
+        if ($Health -eq 'ok') { $DownloadHealthy = $true; break }
+    } catch { Start-Sleep -Seconds 1 }
+}
+if (-not $DownloadHealthy) { throw "The public download task was registered, but $DownloadUrl did not respond. See Task Scheduler." }
+Write-Host "Portal running at $Url; public downloads at http://${ProbeAddress}:$DownloadPort/<private-link>. Admin: /login."
