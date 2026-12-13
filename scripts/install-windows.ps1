@@ -4,8 +4,7 @@
 param(
     [ValidateRange(1, 65535)] [int] $Port = 3000,
     [string] $BindAddress = '127.0.0.1',
-    [string] $DataDirectory = (Join-Path $env:ProgramData 'NikanHesab'),
-    [switch] $ResetAdminPassword
+    [string] $DataDirectory = (Join-Path $env:ProgramData 'NikanHesab')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -26,7 +25,7 @@ $NpmPath = (Get-Command npm.cmd -ErrorAction Stop).Source
 $Major = & $NodePath -p "process.versions.node.split('.')[0]"
 if ($LASTEXITCODE -ne 0 -or [int]$Major -lt 22) { throw 'Install Node.js 22 or a newer LTS system-wide.' }
 $EnvFile = Join-Path $Root '.env.production.local'
-if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) { throw 'Create .env.production.local with DATABASE_URL first. See docs/windows-deployment.md.' }
+if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) { throw 'Create .env.production.local with ADMIN_PASSWORD first. See docs/windows-deployment.md.' }
 
 $LocalService = [Security.Principal.SecurityIdentifier]::new('S-1-5-19')
 $LocalSystem = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
@@ -47,29 +46,6 @@ function Protect-AppData([string]$Target, [bool]$Directory) {
     Set-Acl -LiteralPath $Target -AclObject $Acl
 }
 
-function Set-AdminPassword([bool]$OnlyIfMissing) {
-    $SecurePassword = Read-Host 'Choose a unique password for the one site administrator (12+ characters)' -AsSecureString
-    if ($SecurePassword.Length -lt 12) { throw 'Use at least 12 characters.' }
-    $Confirm = Read-Host 'Confirm the administrator password' -AsSecureString
-    $Ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($SecurePassword)
-    $ConfirmPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Confirm)
-    $OldPassword = $env:ADMIN_PASSWORD
-    try {
-        $env:ADMIN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($Ptr)
-        if ($env:ADMIN_PASSWORD -cne [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ConfirmPtr)) { throw 'The passwords do not match.' }
-        $Flags = @()
-        if ($OnlyIfMissing) { $Flags += '--if-missing' }
-        & $TsxPath (Join-Path $Root 'scripts\set-admin-password.ts') @Flags
-        if ($LASTEXITCODE -ne 0) { throw 'Saving the administrator password failed.' }
-    } finally {
-        $env:ADMIN_PASSWORD = $OldPassword
-        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($Ptr)
-        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ConfirmPtr)
-        $SecurePassword.Dispose()
-        $Confirm.Dispose()
-    }
-}
-
 Protect-AppData $EnvFile $false
 
 $ExistingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -84,27 +60,16 @@ if ($ExistingTask -and $ExistingTask.State -eq 'Running') {
 
 Push-Location $Root
 $SavedNodeEnv = $env:NODE_ENV
-$SavedDatabaseEnv = $env:DATABASE_URL
 try {
-    # Use the same PostgreSQL configuration during setup and from Task Scheduler.
     $env:NODE_ENV = 'production'
-    $env:DATABASE_URL = $null
     & $NpmPath ci --include=dev
     if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
-    & $NodePath -e "if (!require('dotenv').parse(require('node:fs').readFileSync('.env.production.local')).DATABASE_URL) process.exit(1)"
-    if ($LASTEXITCODE -ne 0) { throw 'DATABASE_URL is missing in .env.production.local.' }
-    & $NodePath (Join-Path $Root 'node_modules\drizzle-kit\bin.cjs') push --config=drizzle.config.ts
-    if ($LASTEXITCODE -ne 0) { throw 'Database schema setup failed.' }
-    $TsxPath = Join-Path $Root 'node_modules\.bin\tsx.cmd'
-    & $TsxPath (Join-Path $Root 'scripts\set-admin-password.ts') --check
-    $AccountStatus = $LASTEXITCODE
-    if ($AccountStatus -ne 0 -and $AccountStatus -ne 2) { throw 'The existing admin account could not be checked.' }
-    if ($ResetAdminPassword -or $AccountStatus -eq 2) { Set-AdminPassword (-not $ResetAdminPassword) }
+    & $NodePath -e "require('@next/env').loadEnvConfig(process.cwd()); const p = process.env.ADMIN_PASSWORD || ''; if (Buffer.byteLength(p) < 12 || Buffer.byteLength(p) > 1024) process.exit(1)"
+    if ($LASTEXITCODE -ne 0) { throw 'Set ADMIN_PASSWORD to a password of 12 to 1024 bytes in .env.production.local.' }
     & $NpmPath run build
     if ($LASTEXITCODE -ne 0) { throw 'Production build failed.' }
 } finally {
     $env:NODE_ENV = $SavedNodeEnv
-    $env:DATABASE_URL = $SavedDatabaseEnv
     Pop-Location
 }
 

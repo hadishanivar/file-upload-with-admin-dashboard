@@ -1,5 +1,4 @@
-import { MAX_PASSWORD_BYTES } from "@/lib/admin-password";
-import { isSameOriginAdminRequest, loginAsAdmin, PREVIEW_SESSION_COOKIE, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
+import { isSameOriginAdminRequest, loginAsAdmin, MAX_PASSWORD_BYTES, PREVIEW_SESSION_COOKIE, SESSION_COOKIE, sessionCookieOptions } from "@/lib/auth";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";

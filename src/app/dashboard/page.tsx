@@ -1,12 +1,10 @@
 import BrandMark from "@/components/BrandMark";
 import DashboardTable from "@/components/DashboardTable";
 import LogoutButton from "@/components/LogoutButton";
-import { db } from "@/db";
-import { uploads } from "@/db/schema";
+import { listUploads } from "@/lib/upload-index";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { PAGE_SIZE, parseFilters } from "@/lib/dashboard";
 import { archiveTimeZone, asciiDigits, faNum } from "@/lib/format";
-import { and, asc, count, desc, ilike, sql } from "drizzle-orm";
 import { FolderOpen, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -17,54 +15,34 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const isToday = sql<boolean>`(${uploads.createdAt} AT TIME ZONE ${archiveTimeZone})::date = (CURRENT_TIMESTAMP AT TIME ZONE ${archiveTimeZone})::date`;
+const dateKey = (value: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: archiveTimeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(value);
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   if (!(await isAdminAuthenticated())) redirect("/login");
 
   const { filters, page: requestedPage } = parseFilters(await searchParams);
-  const query = asciiDigits(filters.q).replace(/[يى]/g, "ی").replace(/ك/g, "ک");
-  const searchText = sql<string>`translate(concat_ws(' ', ${uploads.firstName}, ${uploads.lastName}, ${uploads.phone}, ${uploads.originalName}, ${uploads.id}::text), '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩يىك', '01234567890123456789ییک')`;
-  const where = and(
-    query ? ilike(searchText, `%${query.replace(/[\\%_]/g, "\\$&")}%`) : undefined,
-    filters.period === "today" ? isToday : undefined,
-  );
-
-  const [[allFiles], matches] = await Promise.all([
-    db.select({ total: count() }).from(uploads),
-    where ? db.select({ total: count() }).from(uploads).where(where) : null,
-  ]);
-  const total = allFiles?.total ?? 0;
-  const matching = matches?.[0]?.total ?? total;
+  const query = asciiDigits(filters.q).replace(/[يى]/g, "ی").replace(/ك/g, "ک").toLocaleLowerCase("fa-IR");
+  const allRecords = await listUploads();
+  const total = allRecords.length;
+  const today = dateKey(new Date());
+  const filtered = allRecords.filter((record) => {
+    const haystack = asciiDigits(`${record.firstName} ${record.lastName} ${record.phone} ${record.originalName} ${record.id}`)
+      .replace(/[يى]/g, "ی").replace(/ك/g, "ک").toLocaleLowerCase("fa-IR");
+    return (!query || haystack.includes(query))
+      && (filters.period !== "today" || dateKey(new Date(record.createdAt)) === today);
+  });
+  const matching = filtered.length;
   const pageCount = Math.max(1, Math.ceil(matching / PAGE_SIZE));
   const page = Math.min(requestedPage, pageCount);
-  const order = {
-    newest: [desc(uploads.createdAt), desc(uploads.id)],
-    oldest: [asc(uploads.createdAt), asc(uploads.id)],
-    largest: [desc(uploads.sizeBytes), desc(uploads.id)],
-    smallest: [asc(uploads.sizeBytes), desc(uploads.id)],
-  } as const;
-
-  const records = matching
-    ? await db
-        .select({
-          id: uploads.id,
-          firstName: uploads.firstName,
-          lastName: uploads.lastName,
-          phone: uploads.phone,
-          originalName: uploads.originalName,
-          mimeType: uploads.mimeType,
-          sizeBytes: uploads.sizeBytes,
-          createdAt: uploads.createdAt,
-        })
-        .from(uploads)
-        .where(where)
-        .orderBy(...order[filters.sort])
-        .limit(PAGE_SIZE)
-        .offset((page - 1) * PAGE_SIZE)
-    : [];
-
-  const rows = records.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+  const sorters = {
+    newest: (a: typeof allRecords[number], b: typeof allRecords[number]) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id,
+    oldest: (a: typeof allRecords[number], b: typeof allRecords[number]) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id,
+    largest: (a: typeof allRecords[number], b: typeof allRecords[number]) => b.sizeBytes - a.sizeBytes || b.id - a.id,
+    smallest: (a: typeof allRecords[number], b: typeof allRecords[number]) => a.sizeBytes - b.sizeBytes || b.id - a.id,
+  };
+  const rows = filtered.sort(sorters[filters.sort])
+    .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    .map((row) => ({ ...row, createdAt: row.createdAt }));
 
   return (
     <main className="min-h-screen bg-[#f5f8fc] text-[#191c1d]">
