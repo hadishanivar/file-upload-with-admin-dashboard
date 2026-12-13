@@ -1,5 +1,6 @@
 "use client";
 
+import ShareDownloadButton from "@/components/ShareDownloadButton";
 import { dashboardHref, PAGE_SIZE, parseFilters, sortLabels, type DashboardFilters, type UploadItem } from "@/lib/dashboard";
 import { extensionOf, faDigits, faNum, formatDate, formatSize, formatTime } from "@/lib/format";
 import { ArrowDownToLine, ChevronLeft, ChevronRight, FileText, Search, Trash2, X } from "lucide-react";
@@ -212,6 +213,7 @@ export default function DashboardTable({ rows, filters, total, matching, page, p
                             <ArrowDownToLine className="size-3.5" aria-hidden="true" />
                             دانلود
                           </a>
+                          <ShareDownloadButton fileId={row.id} originalName={row.originalName} />
                           <button
                             type="button"
                             disabled={busyId === row.id}
