@@ -54,9 +54,16 @@ export async function POST(request: Request) {
 
     const upload = await getUpload(fileId);
     if (!upload) return NextResponse.json({ ok: false, error: "فایل پیدا نشد." }, { status: 404, headers });
-    const token = await createPublicShare({ storedName: upload.storedName, downloadName, createdAt: new Date().toISOString() });
+    const createdAt = new Date();
+    const expiresAt = new Date(createdAt.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const token = await createPublicShare({
+      sourceName: upload.storedName,
+      downloadName,
+      createdAt: createdAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+    });
     const url = new URL(encodeURIComponent(token), publicDownloadBase(request));
-    return NextResponse.json({ ok: true, url: url.toString() }, { headers });
+    return NextResponse.json({ ok: true, url: url.toString(), expiresAt: expiresAt.toISOString() }, { headers });
   } catch {
     return NextResponse.json({ ok: false, error: "ساخت لینک دانلود انجام نشد." }, { status: 500, headers });
   }

@@ -20,9 +20,12 @@ export default function ShareDownloadButton({ fileId, originalName }: { fileId: 
         window.location.replace("/login");
         return;
       }
-      const result = await response.json() as { ok?: boolean; url?: string; error?: string };
+      const result = await response.json() as { ok?: boolean; url?: string; expiresAt?: string; error?: string };
       if (!response.ok || !result.ok || !result.url) throw new Error(result.error || "ساخت لینک انجام نشد.");
-      window.prompt("لینک عمومی دانلود ساخته شد؛ هرکس این لینک را داشته باشد می‌تواند فایل را دانلود کند:", result.url);
+      const expiry = result.expiresAt
+        ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(result.expiresAt))
+        : "سه روز دیگر";
+      window.prompt(`لینک عمومی دانلود تا ${expiry} فعال است؛ هرکس لینک را داشته باشد می‌تواند فایل را دریافت کند:`, result.url);
     } catch (error) {
       window.alert(error instanceof Error ? error.message : "ساخت لینک دانلود انجام نشد.");
     } finally {

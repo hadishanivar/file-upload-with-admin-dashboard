@@ -5,6 +5,9 @@ import path from "node:path";
 export const uploadsDirectory = path.resolve(
   process.env.UPLOAD_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "uploads"),
 );
+export const publicDownloadsDirectory = path.resolve(
+  /* turbopackIgnore: true */ process.env.PUBLIC_DOWNLOADS_DIR || path.join(path.dirname(uploadsDirectory), "public-downloads"),
+);
 
 const storageRuntime = globalThis as typeof globalThis & { __nikanActiveUploads?: Set<string> };
 export const activeUploads = (storageRuntime.__nikanActiveUploads ??= new Set());

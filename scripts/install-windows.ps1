@@ -104,8 +104,7 @@ Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger @($Startup, 
 Start-ScheduledTask -TaskName $TaskName
 
 $DownloadLauncher = Join-Path $Root 'scripts\start-download-server.cjs'
-$DownloadDataDirectory = Join-Path $DataDirectory 'uploads'
-$DownloadAction = New-ScheduledTaskAction -Execute $NodePath -Argument ('"{0}" {1} {2} "{3}"' -f $DownloadLauncher, $DownloadPort, $BindAddress, $DownloadDataDirectory) -WorkingDirectory $Root
+$DownloadAction = New-ScheduledTaskAction -Execute $NodePath -Argument ('"{0}" {1} {2} "{3}"' -f $DownloadLauncher, $DownloadPort, $BindAddress, $DataDirectory) -WorkingDirectory $Root
 Register-ScheduledTask -TaskName $DownloadTaskName -Action $DownloadAction -Trigger @($Startup, $DailyRecovery) -Settings $Settings -Principal $Principal -Description 'Serves only explicitly shared public download links on a separate port.' -Force | Out-Null
 Start-ScheduledTask -TaskName $DownloadTaskName
 
