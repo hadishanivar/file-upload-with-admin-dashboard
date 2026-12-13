@@ -4,7 +4,7 @@ export default function BrandMark({ light = false }: { light?: boolean }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap">
       <Image
-        src="/images/nikan-logo.png"
+        src="/images/nikan-logo.svg"
         alt=""
         width={38}
         height={38}

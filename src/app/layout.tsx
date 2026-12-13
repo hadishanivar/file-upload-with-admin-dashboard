@@ -13,6 +13,7 @@ export const metadata: Metadata = {
     alternates: { canonical: "/" },
     openGraph: { type: "website", locale: "fa_IR", url: "/", title, description, siteName: "نیکان حساب" },
   } : {}),
+  icons: { icon: "/images/nikan-logo.svg", shortcut: "/images/nikan-logo.svg" },
   robots: { index: true, follow: true },
 };
 
