@@ -1,6 +1,6 @@
 import BrandMark from "@/components/BrandMark";
 import UploadForm from "@/components/UploadForm";
-import { ArrowDown, ArrowLeft, FolderLock, HardDrive, ShieldCheck } from "lucide-react";
+import { ArrowDown, FolderLock, HardDrive, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 export default function HomePage() {
@@ -29,10 +29,6 @@ export default function HomePage() {
             <p className="mt-5 max-w-[29rem] text-[15px] leading-[2.05] text-muted sm:mt-6 sm:text-[17px]">
               فایل پشتیبان نرم‌افزار هلو را همراه با مشخصات خود برای بررسی به تیم نیکان حساب ارسال کنید.
             </p>
-            <a href="#form" className="brand-button mt-6 min-h-[49px] px-5 text-sm shadow-[0_6px_16px_#0059bb26] sm:mt-7">
-              شروع بارگذاری <ArrowLeft className="size-[17px]" aria-hidden="true" />
-            </a>
-
             <dl className="mt-7 grid grid-cols-2 gap-3 border-t border-[#dfe8f1] pt-5 sm:mt-9 sm:gap-5 sm:pt-6">
               <div className="flex items-center gap-2.5 sm:gap-3">
                 <span className="grid size-9 shrink-0 place-items-center rounded-[11px] border border-[#dbe8fa] bg-primary-soft text-primary sm:size-11"><HardDrive className="size-[17px] sm:size-5" aria-hidden="true" /></span>
