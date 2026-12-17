@@ -78,7 +78,7 @@ elseif (-not $Task) {
 try {
     New-Item -ItemType Directory -Path $Target -Force | Out-Null
     Write-Host "Copying data from $DataDirectory ..."
-    robocopy $DataDirectory (Join-Path $Target 'data') /E /R:2 /W:2 /MT:8 /NP /NFL /NDL /NDH
+    robocopy $DataDirectory (Join-Path $Target 'data') /E /R:2 /W:2 /MT:8 /NP /NFL /NDL
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE." }
 
     if (Test-Path -LiteralPath $EnvFile -PathType Leaf) {
