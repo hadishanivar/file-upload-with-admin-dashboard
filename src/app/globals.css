@@ -93,6 +93,9 @@ img, svg { flex-shrink: 0; }
     background: white;
   }
   .form-field:disabled { opacity: .68; }
+  /* Keep a single visibility toggle: hide the browser's native reveal button. */
+  input[type="password"]::-ms-reveal,
+  input[type="password"]::-ms-caps-lock-indicator { display: none; }
 
   .brand-button {
     display: inline-flex; align-items: center; justify-content: center;
