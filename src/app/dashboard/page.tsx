@@ -1,7 +1,9 @@
 import BrandMark from "@/components/BrandMark";
 import DashboardTable from "@/components/DashboardTable";
 import LogoutButton from "@/components/LogoutButton";
+import RetentionSelect from "@/components/RetentionSelect";
 import { listUploads } from "@/lib/upload-index";
+import { cleanupExpiredUploads, getRetentionDays } from "@/lib/retention";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { PAGE_SIZE, parseFilters } from "@/lib/dashboard";
 import { archiveTimeZone, asciiDigits, faNum } from "@/lib/format";
@@ -30,6 +32,10 @@ async function resolveShareOrigin(): Promise<string> {
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   if (!(await isAdminAuthenticated())) redirect("/login");
+
+  // Enforce the retention setting before rendering the current archive.
+  await cleanupExpiredUploads().catch(() => console.warn("[dashboard] Retention cleanup skipped."));
+  const retentionDays = await getRetentionDays();
 
   const { filters, page: requestedPage } = parseFilters(await searchParams);
   const query = asciiDigits(filters.q).replace(/[يى]/g, "ی").replace(/ك/g, "ک").toLocaleLowerCase("fa-IR");
@@ -89,9 +95,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 فایل‌های ارسال‌شده توسط کاربران را مشاهده، جست‌وجو و دانلود کنید و برای هر فایل لینک دانلود مشترک بگیرید.
               </p>
             </div>
-            <div className="rounded-2xl border border-[#dbe8f6] bg-[#f7fbff] px-4 py-3 text-sm">
-              <span className="text-muted">تعداد فایل‌ها: </span>
-              <span className="font-bold tabular text-primary">{faNum(total)}</span>
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="rounded-2xl border border-[#dbe8f6] bg-[#f7fbff] px-4 py-3 text-sm">
+                  <span className="text-muted">تعداد فایل‌ها: </span>
+                  <span className="font-bold tabular text-primary">{faNum(total)}</span>
+                </div>
+                <RetentionSelect value={retentionDays} />
+              </div>
             </div>
           </div>
         </div>
