@@ -2,14 +2,32 @@
 #Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
-    [ValidateRange(1, 65535)] [int] $Port = 3000,
-    [string] $BindAddress = '127.0.0.1',
-    [string] $DataDirectory = (Join-Path $env:ProgramData 'NikanHesab')
+    [int] $Port = 0,
+    [string] $BindAddress = '',
+    [string] $DataDirectory = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $TaskName = 'Nikan Hesab File Portal'
 $Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+
+# Reuse the settings of an already-registered task so a plain re-run (for
+# example after git pull) keeps the previous bind address, port, and data
+# folder instead of resetting them to the defaults. Explicit parameters win.
+$ExistingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+if ($ExistingTask -and $ExistingTask.Actions.Count -gt 0) {
+    $argumentLine = [string] $ExistingTask.Actions[0].Arguments
+    if ($argumentLine -match '^"([^"]*)"\s+(\d+)\s+([0-9.]+)\s+"([^"]*)"') {
+        if (-not $PSBoundParameters.ContainsKey('Port')) { $Port = [int] $Matches[2] }
+        if (-not $PSBoundParameters.ContainsKey('BindAddress')) { $BindAddress = $Matches[3] }
+        if (-not $PSBoundParameters.ContainsKey('DataDirectory')) { $DataDirectory = $Matches[4] }
+    }
+}
+if ($Port -le 0) { $Port = 3000 }
+if ($Port -gt 65535) { throw 'Port must be between 1 and 65535.' }
+if ([string]::IsNullOrWhiteSpace($BindAddress)) { $BindAddress = '127.0.0.1' }
+if ([string]::IsNullOrWhiteSpace($DataDirectory)) { $DataDirectory = Join-Path $env:ProgramData 'NikanHesab' }
+
 $DataDirectory = [IO.Path]::GetFullPath($DataDirectory).TrimEnd('\')
 $Prefix = $Root.TrimEnd('\') + '\'
 if ($DataDirectory.Length -le 3 -or $DataDirectory -eq $env:ProgramData -or $DataDirectory -eq $Root -or $DataDirectory.StartsWith($Prefix, [StringComparison]::OrdinalIgnoreCase) -or $Prefix.StartsWith(($DataDirectory + '\'), [StringComparison]::OrdinalIgnoreCase)) {
@@ -48,7 +66,6 @@ function Protect-AppData([string]$Target, [bool]$Directory) {
 
 Protect-AppData $EnvFile $false
 
-$ExistingTask = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 if ($ExistingTask -and $ExistingTask.State -eq 'Running') {
     Stop-ScheduledTask -TaskName $TaskName
     foreach ($Attempt in 1..10) {

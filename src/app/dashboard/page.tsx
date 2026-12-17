@@ -117,6 +117,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           page={page}
           pageCount={pageCount}
           shareOrigin={shareOrigin}
+          defaultRetention={retentionDays}
         />
       </div>
     </main>

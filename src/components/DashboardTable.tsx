@@ -1,6 +1,6 @@
 "use client";
 
-import { dashboardHref, PAGE_SIZE, parseFilters, sortLabels, type DashboardFilters, type UploadItem } from "@/lib/dashboard";
+import { dashboardHref, PAGE_SIZE, parseFilters, sortLabels, type DashboardFilters, type FileRetention, type UploadItem } from "@/lib/dashboard";
 import { extensionOf, faDigits, faNum, formatDate, formatSize, formatTime } from "@/lib/format";
 import { ArrowDownToLine, Check, ChevronLeft, ChevronRight, FileText, Link2, Search, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -15,6 +15,8 @@ type Props = {
   pageCount: number;
   /** Absolute origin for share links; falls back to the browser origin when empty. */
   shareOrigin: string;
+  /** Global retention used by rows without their own override. */
+  defaultRetention: FileRetention;
 };
 
 function FilterChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
@@ -33,7 +35,7 @@ function FilterChip({ label, active, onClick }: { label: string; active: boolean
   );
 }
 
-export default function DashboardTable({ rows, filters, total, matching, page, pageCount, shareOrigin }: Props) {
+export default function DashboardTable({ rows, filters, total, matching, page, pageCount, shareOrigin, defaultRetention }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState(filters.q);
@@ -41,6 +43,7 @@ export default function DashboardTable({ rows, filters, total, matching, page, p
   const [period, setPeriod] = useState<DashboardFilters["period"]>(filters.period);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [retiringId, setRetiringId] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   function navigate(next: Partial<DashboardFilters>, nextPage = 1) {
@@ -104,6 +107,49 @@ export default function DashboardTable({ rows, filters, total, matching, page, p
     }
     setCopiedId(row.id);
     window.setTimeout(() => setCopiedId((current) => (current === row.id ? null : current)), 2000);
+  }
+
+  const defaultLabel = defaultRetention === null
+    ? "پیش‌فرض (همیشه ماندگار)"
+    : `پیش‌فرض (${faNum(defaultRetention)} روز)`;
+
+  function retentionValue(row: UploadItem): string {
+    if (row.retentionDays === undefined) return "default";
+    if (row.retentionDays === null) return "never";
+    return String(row.retentionDays);
+  }
+
+  function expiryHint(row: UploadItem): string {
+    const effective = row.retentionDays !== undefined ? row.retentionDays : defaultRetention;
+    if (effective === null) return "بدون انقضا؛ همیشه ماندگار";
+    const expiresAt = new Date(Date.parse(row.createdAt) + effective * 86_400_000);
+    return `انقضا: ${formatDate(expiresAt)}`;
+  }
+
+  async function changeRetention(row: UploadItem, raw: string) {
+    if (raw !== "default" && raw !== "never" && raw !== "1" && raw !== "3" && raw !== "7") return;
+    const payload = raw === "default" ? "default" : raw === "never" ? null : Number(raw);
+    setRetiringId(row.id);
+    setError("");
+    try {
+      const response = await fetch(`/api/files/${row.id}`, {
+        method: "PUT",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ retentionDays: payload }),
+      });
+      if (response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      if (!response.ok) throw new Error();
+      startTransition(() => router.refresh());
+    } catch {
+      setError("ذخیرهٔ انقضای فایل انجام نشد. دوباره تلاش کنید.");
+    } finally {
+      setRetiringId(null);
+    }
   }
 
   return (
@@ -189,13 +235,14 @@ export default function DashboardTable({ rows, filters, total, matching, page, p
                 <th className="px-4 py-4 font-semibold">فایل</th>
                 <th className="px-4 py-4 font-semibold">حجم</th>
                 <th className="px-4 py-4 font-semibold">تاریخ</th>
+                <th className="px-4 py-4 font-semibold">انقضا</th>
                 <th className="px-4 py-4 font-semibold">عملیات</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-16 text-center">
+                  <td colSpan={8} className="px-6 py-16 text-center">
                     <div className="mx-auto flex max-w-sm flex-col items-center">
                       <span className="grid size-14 place-items-center rounded-2xl bg-[#eef5fd] text-primary">
                         <FileText className="size-7" aria-hidden="true" />
@@ -234,6 +281,22 @@ export default function DashboardTable({ rows, filters, total, matching, page, p
                       <td className="px-4 py-4 text-[#41556b]">
                         <div>{formatDate(row.createdAt)}</div>
                         <div className="mt-1 text-xs text-[#7a8b9d]">{formatTime(row.createdAt)}</div>
+                      </td>
+                      <td className="px-4 py-4">
+                        <select
+                          value={retentionValue(row)}
+                          onChange={(event) => changeRetention(row, event.currentTarget.value)}
+                          disabled={retiringId === row.id}
+                          title={expiryHint(row)}
+                          aria-label={`انقضای ${row.originalName}`}
+                          className="h-9 cursor-pointer rounded-lg border border-[#d9e5f2] bg-white px-2 text-xs text-[#31475f] outline-none focus:border-[#7ab0ea] focus:ring-4 focus:ring-[#e8f2fd] disabled:opacity-60"
+                        >
+                          <option value="default">{defaultLabel}</option>
+                          <option value="1">{faNum(1)} روز</option>
+                          <option value="3">{faNum(3)} روز</option>
+                          <option value="7">{faNum(7)} روز</option>
+                          <option value="never">همیشه ماندگار</option>
+                        </select>
                       </td>
                       <td className="px-4 py-4">
                         <div className="flex items-center gap-2">

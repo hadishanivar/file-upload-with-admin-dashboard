@@ -57,17 +57,17 @@ export async function setRetentionDays(value: RetentionDays): Promise<void> {
 }
 
 /**
- * Deletes files whose age exceeds the retention setting.
- * Returns how many records were removed. Safe to call often: with the
- * default setting it only reads two small files when nothing is expired.
+ * Deletes files whose age exceeds their effective expiry: the file's own
+ * `retentionDays` override when set, otherwise the global setting.
+ * Returns how many records were removed. Safe to call often.
  */
 export async function cleanupExpiredUploads(): Promise<number> {
-  const retention = await getRetentionDays();
-  if (retention === null) return 0;
-  const cutoff = Date.now() - retention * DAY_MS;
+  const globalRetention = await getRetentionDays();
   const expired = (await listUploads()).filter((item) => {
+    const effective = item.retentionDays !== undefined ? item.retentionDays : globalRetention;
+    if (effective === null) return false;
     const createdAt = Date.parse(item.createdAt);
-    return Number.isFinite(createdAt) && createdAt <= cutoff;
+    return Number.isFinite(createdAt) && createdAt <= Date.now() - effective * DAY_MS;
   });
   for (const item of expired) {
     // Drop the record first so a failed unlink only leaves an invisible

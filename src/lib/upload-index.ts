@@ -15,6 +15,11 @@ export type StoredUpload = {
   createdAt: string;
   /** Secret token behind the public download link `/api/share/<token>`. */
   shareToken: string;
+  /**
+   * Per-file expiry override: `undefined` follows the global retention
+   * setting, `null` keeps the file forever, a number is the age in days.
+   */
+  retentionDays?: 1 | 3 | 7 | null;
 };
 
 export type NewUpload = Omit<StoredUpload, "id" | "shareToken"> & { shareToken?: string };
@@ -120,6 +125,17 @@ export async function getUploadByShareToken(token: string): Promise<StoredUpload
     if (timingSafeEqual(actual, candidate)) return item;
   }
   return undefined;
+}
+
+/** Sets a per-file expiry; `"default"` clears the override (inherit global). */
+export async function setUploadRetention(id: number, value: 1 | 3 | 7 | null | "default"): Promise<StoredUpload | undefined> {
+  return mutate((index) => {
+    const record = index.uploads.find((item) => item.id === id);
+    if (!record) return undefined;
+    if (value === "default") delete record.retentionDays;
+    else record.retentionDays = value;
+    return record;
+  });
 }
 
 export async function deleteUpload(id: number): Promise<boolean> {

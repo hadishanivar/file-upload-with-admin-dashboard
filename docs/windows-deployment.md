@@ -44,6 +44,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\install-
 
   مقصد تونل را نیز به همان پورت تغییر دهید.
 
+- بعد از به‌روزرسانی کد (`git pull`) دوباره همان نصب‌کننده را اجرا کنید: نصب‌کننده تنظیمات ثبت‌شدهٔ قبلی Task (پورت، `BindAddress` و مسیر داده) را به ارث می‌برد و بدون پارامتر هم آن‌ها را ریست نمی‌کند. برای عوض‌کردن عمدی هر کدام، همان پارامتر را صریحاً بدهید (مثلاً `-BindAddress 0.0.0.0`). برای دیدن تنظیم فعلی: `Get-ScheduledTask -TaskName 'Nikan Hesab File Portal' | Select -ExpandProperty Actions`
+
 ## ذخیره‌سازی و پشتیبان‌گیری
 
 - فایل‌ها و فهرست JSON در `C:\ProgramData\NikanHesab\uploads` ذخیره می‌شوند. فهرست `uploads.json` داخل همان پوشه است.

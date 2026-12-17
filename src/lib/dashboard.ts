@@ -13,6 +13,9 @@ export type DashboardFilters = {
   period: "all" | "today";
 };
 
+/** Per-file expiry: `undefined` inherits the global setting, `null` is forever. */
+export type FileRetention = 1 | 3 | 7 | null;
+
 export type UploadItem = {
   id: number;
   firstName: string;
@@ -24,6 +27,7 @@ export type UploadItem = {
   createdAt: string;
   /** Site-relative path of the shareable download link. */
   sharePath: string;
+  retentionDays?: FileRetention;
 };
 
 export function parseFilters(params: Record<string, string | string[] | undefined>) {
