@@ -2,7 +2,7 @@
 
 import { dashboardHref, PAGE_SIZE, parseFilters, sortLabels, type DashboardFilters, type UploadItem } from "@/lib/dashboard";
 import { extensionOf, faDigits, faNum, formatDate, formatSize, formatTime } from "@/lib/format";
-import { ArrowDownToLine, ChevronLeft, ChevronRight, FileText, Search, Trash2, X } from "lucide-react";
+import { ArrowDownToLine, Check, ChevronLeft, ChevronRight, FileText, Link2, Search, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -13,6 +13,8 @@ type Props = {
   matching: number;
   page: number;
   pageCount: number;
+  /** Absolute origin for share links; falls back to the browser origin when empty. */
+  shareOrigin: string;
 };
 
 function FilterChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
@@ -31,13 +33,14 @@ function FilterChip({ label, active, onClick }: { label: string; active: boolean
   );
 }
 
-export default function DashboardTable({ rows, filters, total, matching, page, pageCount }: Props) {
+export default function DashboardTable({ rows, filters, total, matching, page, pageCount, shareOrigin }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [query, setQuery] = useState(filters.q);
   const [sort, setSort] = useState<DashboardFilters["sort"]>(filters.sort);
   const [period, setPeriod] = useState<DashboardFilters["period"]>(filters.period);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   function navigate(next: Partial<DashboardFilters>, nextPage = 1) {
@@ -72,6 +75,35 @@ export default function DashboardTable({ rows, filters, total, matching, page, p
     } finally {
       setBusyId(null);
     }
+  }
+
+  function shareUrlOf(row: UploadItem): string {
+    const base = shareOrigin || window.location.origin;
+    return new URL(row.sharePath, base).toString();
+  }
+
+  async function copyShare(row: UploadItem) {
+    const url = shareUrlOf(row);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Clipboard access can be denied; fall back to a temporary textarea.
+      const area = document.createElement("textarea");
+      area.value = url;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+      } catch {
+        // Nothing else to try; the button keeps its neutral state.
+      }
+      area.remove();
+    }
+    setCopiedId(row.id);
+    window.setTimeout(() => setCopiedId((current) => (current === row.id ? null : current)), 2000);
   }
 
   return (
@@ -212,6 +244,22 @@ export default function DashboardTable({ rows, filters, total, matching, page, p
                             <ArrowDownToLine className="size-3.5" aria-hidden="true" />
                             دانلود
                           </a>
+                          <button
+                            type="button"
+                            onClick={() => copyShare(row)}
+                            title="کپی لینک دانلود برای ارسال به دیگران"
+                            aria-label={copiedId === row.id ? "لینک دانلود کپی شد" : "کپی لینک دانلود"}
+                            className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors ${
+                              copiedId === row.id
+                                ? "border-[#bfe3cd] bg-[#eefaf3] text-[#1d7a4d]"
+                                : "border-[#d9e5f2] bg-white text-[#31475f] hover:border-[#b9d2ec] hover:bg-[#f7fbff]"
+                            }`}
+                          >
+                            {copiedId === row.id
+                              ? <Check className="size-3.5" aria-hidden="true" />
+                              : <Link2 className="size-3.5" aria-hidden="true" />}
+                            {copiedId === row.id ? "کپی شد" : "کپی لینک"}
+                          </button>
                           <button
                             type="button"
                             disabled={busyId === row.id}
