@@ -104,7 +104,7 @@ export default function LoginForm() {
               onClick={() => setVisible(!visible)}
               aria-label={visible ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
               title={visible ? "پنهان کردن رمز عبور" : "نمایش رمز عبور"}
-              className="absolute inset-y-0 end-0 flex w-11 cursor-pointer items-center justify-center text-[#7a8a9c] transition-colors hover:text-primary"
+              className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center text-[#7a8a9c] transition-colors hover:text-primary"
             >
               {visible ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
             </button>
