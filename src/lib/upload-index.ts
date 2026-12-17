@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { uploadsDirectory } from "@/lib/upload-storage";
@@ -12,11 +13,24 @@ export type StoredUpload = {
   mimeType: string;
   sizeBytes: number;
   createdAt: string;
+  /** Secret token behind the public download link `/api/share/<token>`. */
+  shareToken: string;
 };
+
+export type NewUpload = Omit<StoredUpload, "id" | "shareToken"> & { shareToken?: string };
 
 type IndexFile = { nextId: number; uploads: StoredUpload[] };
 const indexPath = path.join(uploadsDirectory, "uploads.json");
+const SHARE_TOKEN_RE = /^[\w-]{32}$/;
 let mutationQueue: Promise<void> = Promise.resolve();
+
+function createShareToken(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+function isValidShareToken(value: unknown): value is string {
+  return typeof value === "string" && SHARE_TOKEN_RE.test(value);
+}
 
 async function readIndex(): Promise<IndexFile> {
   try {
@@ -61,13 +75,30 @@ async function mutate<T>(operation: (index: IndexFile) => Promise<T> | T): Promi
 }
 
 export async function listUploads(): Promise<StoredUpload[]> {
+  await ensureShareTokens();
   await mutationQueue;
   return (await readIndex()).uploads;
 }
 
-export async function addUpload(upload: Omit<StoredUpload, "id">): Promise<StoredUpload> {
+/** Backfills share tokens for records created before share links existed. */
+export async function ensureShareTokens(): Promise<void> {
+  await mutationQueue;
+  const snapshot = await readIndex();
+  if (snapshot.uploads.every((item) => isValidShareToken(item.shareToken))) return;
+  await mutate((index) => {
+    for (const item of index.uploads) {
+      if (!isValidShareToken(item.shareToken)) item.shareToken = createShareToken();
+    }
+  });
+}
+
+export async function addUpload(upload: NewUpload): Promise<StoredUpload> {
   return mutate((index) => {
-    const record = { ...upload, id: index.nextId++ };
+    const record = {
+      ...upload,
+      shareToken: isValidShareToken(upload.shareToken) ? upload.shareToken : createShareToken(),
+      id: index.nextId++,
+    };
     index.uploads.push(record);
     return record;
   });
@@ -76,6 +107,19 @@ export async function addUpload(upload: Omit<StoredUpload, "id">): Promise<Store
 export async function getUpload(id: number): Promise<StoredUpload | undefined> {
   await mutationQueue;
   return (await readIndex()).uploads.find((item) => item.id === id);
+}
+
+export async function getUploadByShareToken(token: string): Promise<StoredUpload | undefined> {
+  if (!SHARE_TOKEN_RE.test(token)) return undefined;
+  await ensureShareTokens();
+  await mutationQueue;
+  const candidate = Buffer.from(token);
+  for (const item of (await readIndex()).uploads) {
+    if (!isValidShareToken(item.shareToken) || item.shareToken.length !== candidate.length) continue;
+    const actual = Buffer.from(item.shareToken);
+    if (timingSafeEqual(actual, candidate)) return item;
+  }
+  return undefined;
 }
 
 export async function deleteUpload(id: number): Promise<boolean> {

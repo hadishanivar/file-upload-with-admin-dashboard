@@ -22,6 +22,8 @@ export type UploadItem = {
   mimeType: string;
   sizeBytes: number;
   createdAt: string;
+  /** Site-relative path of the shareable download link. */
+  sharePath: string;
 };
 
 export function parseFilters(params: Record<string, string | string[] | undefined>) {

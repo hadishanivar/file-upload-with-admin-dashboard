@@ -5,8 +5,10 @@ import { listUploads } from "@/lib/upload-index";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { PAGE_SIZE, parseFilters } from "@/lib/dashboard";
 import { archiveTimeZone, asciiDigits, faNum } from "@/lib/format";
+import { siteUrl } from "@/lib/site-url";
 import { FolderOpen, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,15 @@ export const metadata: Metadata = {
 };
 
 const dateKey = (value: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: archiveTimeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(value);
+
+/** Absolute origin used to build shareable download links (empty ⇒ the admin's own origin). */
+async function resolveShareOrigin(): Promise<string> {
+  if (siteUrl) return siteUrl.origin;
+  const requestHeaders = await headers();
+  const host = (requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "").split(",")[0].trim();
+  const proto = (requestHeaders.get("x-forwarded-proto") ?? "").split(",")[0].trim();
+  return host && proto ? `${proto}://${host}` : "";
+}
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   if (!(await isAdminAuthenticated())) redirect("/login");
@@ -42,7 +53,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   };
   const rows = filtered.sort(sorters[filters.sort])
     .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-    .map((row) => ({ ...row, createdAt: row.createdAt }));
+    .map((row) => ({ ...row, createdAt: row.createdAt, sharePath: `/api/share/${row.shareToken}` }));
+  const shareOrigin = await resolveShareOrigin();
 
   return (
     <main className="min-h-screen bg-[#f5f8fc] text-[#191c1d]">
@@ -74,7 +86,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 فایل‌های دریافت‌شده
               </h1>
               <p className="mt-2 text-sm leading-7 text-muted">
-                فایل‌های ارسال‌شده توسط کاربران را مشاهده، جست‌وجو و دانلود کنید.
+                فایل‌های ارسال‌شده توسط کاربران را مشاهده، جست‌وجو و دانلود کنید و برای هر فایل لینک دانلود مشترک بگیرید.
               </p>
             </div>
             <div className="rounded-2xl border border-[#dbe8f6] bg-[#f7fbff] px-4 py-3 text-sm">
@@ -93,6 +105,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           matching={matching}
           page={page}
           pageCount={pageCount}
+          shareOrigin={shareOrigin}
         />
       </div>
     </main>
